@@ -4,7 +4,6 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ZENOVA - Lapor Sakit / Izin Orang Tua</title>
-<link rel="preconnect" href="https://unpkg.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
 <style>
@@ -98,8 +97,8 @@ body{margin:0;background:#070b19;color:#f8fafc;padding:16px;min-height:100vh;dis
     <div id="reader"></div>
 
     <div class="result" id="result">
-      <div class="muted" id="state">MENYIAPKAN KAMERA...</div>
-      <div class="student" id="student">Pilih Sakit / Izin lalu arahkan kamera ke QR kartu siswa</div>
+      <div class="muted" id="state">MENUNGGU SCAN KAMERA</div>
+      <div class="student" id="student">Pilih Sakit / Izin lalu scan QR kartu siswa</div>
       <div class="muted" id="info">Status masuk sekolah tidak tersedia di halaman ini</div>
     </div>
   </section>
@@ -191,53 +190,52 @@ function onScanSukses(decodedText) {
   kirimLaporan(idBersih);
 }
 
-async function mulaiKameraCepat(silentOnError) {
+async function mulaiKameraDenganFallback() {
   if (!window.Html5Qrcode) {
-    if (!silentOnError) {
-      $('helpBox').style.display = 'block';
-      $('state').textContent = 'PUSTAKA QR BELUM TERMUAT';
-      $('info').textContent = 'Periksa koneksi internet lalu muat ulang halaman';
-    }
-    return;
+    throw new Error('Pustaka pemindai QR belum termuat. Periksa koneksi internet.');
   }
-
   if (!qrCam) {
-    qrCam = new Html5Qrcode('reader', { verbose: false });
+    qrCam = new Html5Qrcode('reader');
   }
 
-  setTombolKameraAktif(true);
-  $('state').textContent = 'MEMBUKA KAMERA...';
-  $('info').textContent = 'Arahkan kamera ke QR kartu siswa';
-
-  const config = {
-    fps: 12,
-    qrbox: { width: 210, height: 210 },
-    disableFlip: false
-  };
+  const config = { fps: 10, qrbox: { width: 210, height: 210 } };
 
   try {
     await qrCam.start({ facingMode: 'environment' }, config, onScanSukses, () => {});
-    $('state').textContent = 'KAMERA AKTIF';
-    $('info').textContent = 'Arahkan kamera ke QR kartu siswa';
+    return;
   } catch (errEnv) {
     try {
       await qrCam.start({ facingMode: 'user' }, config, onScanSukses, () => {});
-      $('state').textContent = 'KAMERA DEPAN AKTIF';
-      $('info').textContent = 'Arahkan QR kartu siswa ke kamera';
+      return;
     } catch (errUser) {
-      setTombolKameraAktif(false);
-      $('state').textContent = 'MENUNGGU IZIN / KAMERA';
-      $('info').textContent = 'Izinkan akses kamera pada browser atau ketik ID manual di atas';
-      if (!silentOnError) {
-        $('helpBox').style.display = 'block';
+      const devices = await Html5Qrcode.getCameras();
+      if (devices && devices.length > 0) {
+        await qrCam.start(devices[0].id, config, onScanSukses, () => {});
+        return;
       }
+      throw errUser;
     }
   }
 }
 
 async function toggleKamera() {
   if (!camAktif) {
-    await mulaiKameraCepat(false);
+    setTombolKameraAktif(true);
+    $('state').textContent = 'MEMBUKA KAMERA...';
+    $('info').textContent = 'Izinkan akses kamera pada popup browser jika muncul';
+
+    try {
+      await mulaiKameraDenganFallback();
+      $('state').textContent = 'KAMERA AKTIF';
+      $('info').textContent = 'Arahkan kamera ke QR kartu siswa';
+    } catch (err) {
+      setTombolKameraAktif(false);
+      $('helpBox').style.display = 'block';
+      $('result').className = 'result bad';
+      $('state').textContent = 'KAMERA GAGAL DIBUKA';
+      $('student').textContent = 'Periksa izin kamera browser HP';
+      $('info').textContent = (err && err.message) ? err.message : 'Pastikan izin kamera diaktifkan dan tidak dipakai aplikasi lain';
+    }
   } else {
     try {
       if (qrCam && qrCam.isScanning) {
@@ -314,10 +312,6 @@ function kirimLaporan(idSiswa) {
     $('info').textContent = 'Gagal mengirim data ke server Apps Script';
   });
 }
-
-window.addEventListener('DOMContentLoaded', function() {
-  mulaiKameraCepat(true);
-});
 </script>
 </body>
 </html>
