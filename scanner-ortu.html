@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ZENOVA - Lapor Sakit / Izin Orang Tua</title>
+<link rel="preconnect" href="https://unpkg.com">
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
 <style>
@@ -24,21 +25,31 @@ body{margin:0;background:#070b19;color:#f8fafc;padding:16px;min-height:100vh;dis
 .ket-input{width:100%;padding:11px 13px;border-radius:12px;border:1.5px solid #475569;background:#0b1329;color:#fff;font-size:13px;margin-bottom:12px;outline:none}
 .ket-input:focus{border-color:#fbbf24}
 
+.manual-row{display:flex;gap:8px;margin-bottom:12px}
+.manual-input{flex:1;padding:11px 13px;border-radius:12px;border:1.5px solid #475569;background:#0b1329;color:#fff;font-size:13px;text-transform:uppercase;outline:none}
+.manual-input:focus{border-color:#fbbf24}
+.send-btn{padding:11px 16px;border:none;border-radius:12px;background:#fbbf24;color:#0f172a;font-weight:800;font-size:13px;cursor:pointer}
+
 .upload-box{background:#0b1329;border:1.5px dashed #475569;border-radius:12px;padding:12px;margin-bottom:14px;text-align:left}
 .upload-label{font-size:12px;font-weight:700;color:#e2e8f0;display:block;margin-bottom:6px}
 .file-input{width:100%;font-size:12px;color:#aab6cc}
 .file-info{font-size:12px;color:#34d399;margin-top:6px;word-break:break-all}
 #imgPreview{max-width:100%;max-height:160px;border-radius:10px;margin-top:8px;display:none}
 
-.cam-btn{width:100%;padding:13px;border:none;border-radius:12px;background:#10b981;color:#052e16;font-weight:800;font-size:14px;cursor:pointer;margin-bottom:12px}
+.action-row{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:10px}
+.cam-btn{width:100%;padding:13px;border:none;border-radius:12px;background:#10b981;color:#052e16;font-weight:800;font-size:14px;cursor:pointer}
 .cam-btn.stop{background:#ef4444;color:#fff}
+.help-btn{padding:13px 14px;border-radius:12px;border:1.5px solid #64748b;background:#0b1329;color:#e2e8f0;font-weight:700;font-size:13px;cursor:pointer}
 
-#reader{width:100%;display:none;border-radius:14px;overflow:hidden;border:2px solid #475569;background:#000;margin-top:8px}
+.help-box{display:none;background:#0b1329;border:1.5px solid #fbbf24;border-radius:14px;padding:14px;margin-top:10px;text-align:left;font-size:12.5px;line-height:1.5;color:#e2e8f0}
+.help-box ul{margin:6px 0 0;padding-left:18px}
+
+#reader{width:100%;min-height:220px;display:none;border-radius:14px;overflow:hidden;border:2px solid #475569;background:#000;margin-top:8px}
 
 .result{border:2px solid #475569;background:#0b1329;border-radius:14px;padding:18px;margin-top:16px}
 .result.ok{border-color:#34d399}
 .result.bad{border-color:#f87171}
-.student{font-size:22px;font-weight:800;margin:8px 0;color:#fff}
+.student{font-size:20px;font-weight:800;margin:8px 0;color:#fff}
 .muted{color:#aab6cc;font-size:13px}
 </style>
 </head>
@@ -58,6 +69,11 @@ body{margin:0;background:#070b19;color:#f8fafc;padding:16px;min-height:100vh;dis
 
     <input type="text" class="ket-input" id="ketInput" placeholder="Keterangan singkat (opsional, misal: demam / acara keluarga)">
 
+    <div class="manual-row">
+      <input type="text" class="manual-input" id="manualIdInput" placeholder="Ketik ID siswa manual (misal: 7B01)">
+      <button type="button" class="send-btn" onclick="kirimManual()">Kirim</button>
+    </div>
+
     <div class="upload-box">
       <label class="upload-label" for="buktiFile">📎 Bukti Foto atau PDF (Opsional - Surat Dokter / Surat Izin)</label>
       <input type="file" id="buktiFile" class="file-input" accept="image/*,application/pdf" onchange="handleBuktiFile(event)">
@@ -65,12 +81,25 @@ body{margin:0;background:#070b19;color:#f8fafc;padding:16px;min-height:100vh;dis
       <img id="imgPreview" alt="Preview Bukti Foto">
     </div>
 
-    <button type="button" class="cam-btn" id="btnCam" onclick="toggleKamera()">📷 Buka Kamera HP untuk Scan QR</button>
+    <div class="action-row">
+      <button type="button" class="cam-btn" id="btnCam" onclick="toggleKamera()">📷 Buka Kamera HP untuk Scan QR</button>
+      <button type="button" class="help-btn" onclick="toggleBantuan()">❓ Bantuan</button>
+    </div>
+
+    <div class="help-box" id="helpBox">
+      <b>Bantuan Jika Kamera HP Tidak Terbuka:</b>
+      <ul>
+        <li>Ketuk ikon gembok / pengaturan di bilah alamat browser, lalu setel <b>Kamera</b> ke <b>Izinkan</b> dan muat ulang halaman.</li>
+        <li>Pastikan kamera HP tidak sedang dipakai aplikasi lain, lalu buka tautan langsung di browser Chrome.</li>
+        <li>Jika kamera masih bermasalah, ketik <b>ID Siswa</b> pada kolom manual di atas lalu tekan <b>Kirim</b>.</li>
+      </ul>
+    </div>
+
     <div id="reader"></div>
 
     <div class="result" id="result">
-      <div class="muted" id="state">MENUNGGU SCAN KAMERA</div>
-      <div class="student" id="student">Pilih Sakit / Izin lalu scan QR kartu siswa</div>
+      <div class="muted" id="state">MENYIAPKAN KAMERA...</div>
+      <div class="student" id="student">Pilih Sakit / Izin lalu arahkan kamera ke QR kartu siswa</div>
       <div class="muted" id="info">Status masuk sekolah tidak tersedia di halaman ini</div>
     </div>
   </section>
@@ -90,6 +119,11 @@ let scanTerakhir = '';
 let waktuScanTerakhir = 0;
 
 const $ = id => document.getElementById(id);
+
+function toggleBantuan() {
+  const hb = $('helpBox');
+  hb.style.display = (hb.style.display === 'block') ? 'none' : 'block';
+}
 
 function pilihJenis(jenis) {
   if (jenis !== 'Sakit' && jenis !== 'Izin') return;
@@ -139,53 +173,91 @@ function handleBuktiFile(e) {
   reader.readAsDataURL(file);
 }
 
-function toggleKamera() {
-  if (!camAktif) {
-    $('reader').style.display = 'block';
-    $('btnCam').textContent = '❌ Tutup Kamera HP';
-    $('btnCam').classList.add('stop');
-    camAktif = true;
+function setTombolKameraAktif(aktif) {
+  camAktif = aktif;
+  $('reader').style.display = aktif ? 'block' : 'none';
+  $('btnCam').textContent = aktif ? '❌ Tutup Kamera HP' : '📷 Buka Kamera HP untuk Scan QR';
+  $('btnCam').classList.toggle('stop', aktif);
+}
 
-    if (!qrCam) {
-      qrCam = new Html5Qrcode('reader');
+function onScanSukses(decodedText) {
+  const idBersih = String(decodedText || '').trim().toUpperCase();
+  const sekarang = Date.now();
+  if (!idBersih || sedangKirim) return;
+  if (idBersih === scanTerakhir && sekarang - waktuScanTerakhir < 3000) return;
+
+  scanTerakhir = idBersih;
+  waktuScanTerakhir = sekarang;
+  kirimLaporan(idBersih);
+}
+
+async function mulaiKameraCepat(silentOnError) {
+  if (!window.Html5Qrcode) {
+    if (!silentOnError) {
+      $('helpBox').style.display = 'block';
+      $('state').textContent = 'PUSTAKA QR BELUM TERMUAT';
+      $('info').textContent = 'Periksa koneksi internet lalu muat ulang halaman';
     }
+    return;
+  }
 
-    qrCam.start(
-      { facingMode: 'environment' },
-      { fps: 10, qrbox: { width: 220, height: 220 } },
-      (decodedText) => {
-        const idBersih = String(decodedText || '').trim().toUpperCase();
-        const sekarang = Date.now();
-        if (!idBersih || sedangKirim) return;
-        if (idBersih === scanTerakhir && sekarang - waktuScanTerakhir < 3000) return;
+  if (!qrCam) {
+    qrCam = new Html5Qrcode('reader', { verbose: false });
+  }
 
-        scanTerakhir = idBersih;
-        waktuScanTerakhir = sekarang;
-        kirimLaporan(idBersih);
-      },
-      () => {}
-    ).catch(() => {
-      alert('Kamera HP tidak bisa dibuka. Izinkan akses kamera pada browser dan pastikan memakai HTTPS.');
-      camAktif = false;
-      $('reader').style.display = 'none';
-      $('btnCam').textContent = '📷 Buka Kamera HP untuk Scan QR';
-      $('btnCam').classList.remove('stop');
-    });
-  } else {
-    if (qrCam && qrCam.isScanning) {
-      qrCam.stop().then(() => {
-        $('reader').style.display = 'none';
-        $('btnCam').textContent = '📷 Buka Kamera HP untuk Scan QR';
-        $('btnCam').classList.remove('stop');
-        camAktif = false;
-      });
-    } else {
-      $('reader').style.display = 'none';
-      $('btnCam').textContent = '📷 Buka Kamera HP untuk Scan QR';
-      $('btnCam').classList.remove('stop');
-      camAktif = false;
+  setTombolKameraAktif(true);
+  $('state').textContent = 'MEMBUKA KAMERA...';
+  $('info').textContent = 'Arahkan kamera ke QR kartu siswa';
+
+  const config = {
+    fps: 12,
+    qrbox: { width: 210, height: 210 },
+    disableFlip: false
+  };
+
+  try {
+    await qrCam.start({ facingMode: 'environment' }, config, onScanSukses, () => {});
+    $('state').textContent = 'KAMERA AKTIF';
+    $('info').textContent = 'Arahkan kamera ke QR kartu siswa';
+  } catch (errEnv) {
+    try {
+      await qrCam.start({ facingMode: 'user' }, config, onScanSukses, () => {});
+      $('state').textContent = 'KAMERA DEPAN AKTIF';
+      $('info').textContent = 'Arahkan QR kartu siswa ke kamera';
+    } catch (errUser) {
+      setTombolKameraAktif(false);
+      $('state').textContent = 'MENUNGGU IZIN / KAMERA';
+      $('info').textContent = 'Izinkan akses kamera pada browser atau ketik ID manual di atas';
+      if (!silentOnError) {
+        $('helpBox').style.display = 'block';
+      }
     }
   }
+}
+
+async function toggleKamera() {
+  if (!camAktif) {
+    await mulaiKameraCepat(false);
+  } else {
+    try {
+      if (qrCam && qrCam.isScanning) {
+        await qrCam.stop();
+      }
+    } catch (e) {}
+    setTombolKameraAktif(false);
+    $('state').textContent = 'KAMERA DITUTUP';
+    $('info').textContent = 'Tekan tombol hijau untuk membuka kamera kembali';
+  }
+}
+
+function kirimManual() {
+  const idManual = $('manualIdInput').value.trim().toUpperCase();
+  if (!idManual) {
+    alert('Masukkan ID siswa terlebih dahulu.');
+    $('manualIdInput').focus();
+    return;
+  }
+  kirimLaporan(idManual);
 }
 
 function resetLampiran() {
@@ -195,6 +267,7 @@ function resetLampiran() {
   $('imgPreview').style.display = 'none';
   $('fileInfo').textContent = 'Tidak ada lampiran (tetap bisa dikirim)';
   $('ketInput').value = '';
+  $('manualIdInput').value = '';
 }
 
 function kirimLaporan(idSiswa) {
@@ -241,6 +314,10 @@ function kirimLaporan(idSiswa) {
     $('info').textContent = 'Gagal mengirim data ke server Apps Script';
   });
 }
+
+window.addEventListener('DOMContentLoaded', function() {
+  mulaiKameraCepat(true);
+});
 </script>
 </body>
 </html>
