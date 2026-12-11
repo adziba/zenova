@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>ZENOVA - Lapor Sakit / Izin Orang Tua</title>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/minified/html5-qrcode.min.js" onerror="loadFallbackQr()"></script>
+<script>
+function loadFallbackQr() {
+  if (window.Html5Qrcode) return;
+  var s = document.createElement('script');
+  s.src = 'https://unpkg.com/html5-qrcode@2.3.8/minified/html5-qrcode.min.js';
+  document.head.appendChild(s);
+}
+</script>
 <style>
 *{box-sizing:border-box;font-family:'Plus Jakarta Sans',sans-serif}
 body{margin:0;background:#070b19;color:#f8fafc;padding:16px;min-height:100vh;display:flex;align-items:center;justify-content:center}
@@ -43,7 +51,9 @@ body{margin:0;background:#070b19;color:#f8fafc;padding:16px;min-height:100vh;dis
 .help-box{display:none;background:#0b1329;border:1.5px solid #fbbf24;border-radius:14px;padding:14px;margin-top:10px;text-align:left;font-size:12.5px;line-height:1.5;color:#e2e8f0}
 .help-box ul{margin:6px 0 0;padding-left:18px}
 
-#reader{width:100%;min-height:220px;display:none;border-radius:14px;overflow:hidden;border:2px solid #475569;background:#000;margin-top:8px}
+.cam-stage{width:100%;border-radius:14px;overflow:hidden;border:2px solid #475569;background:#000;margin-top:8px;position:relative;min-height:240px;display:none;align-items:center;justify-content:center}
+#camVideo{width:100%;max-height:320px;object-fit:cover;display:block}
+#qrMount{position:absolute;inset:0;opacity:0;pointer-events:none}
 
 .result{border:2px solid #475569;background:#0b1329;border-radius:14px;padding:18px;margin-top:16px}
 .result.ok{border-color:#34d399}
@@ -88,17 +98,20 @@ body{margin:0;background:#070b19;color:#f8fafc;padding:16px;min-height:100vh;dis
     <div class="help-box" id="helpBox">
       <b>Bantuan Jika Kamera HP Tidak Terbuka:</b>
       <ul>
-        <li>Ketuk ikon gembok / pengaturan di bilah alamat browser, lalu setel <b>Kamera</b> ke <b>Izinkan</b> dan muat ulang halaman.</li>
-        <li>Pastikan kamera HP tidak sedang dipakai aplikasi lain, lalu buka tautan langsung di browser Chrome.</li>
+        <li>Saat muncul permintaan izin kamera dari browser, ketuk <b>Izinkan saat mengunjungi situs</b> atau <b>Izinkan kali ini</b>.</li>
+        <li>Jika sebelumnya terblokir, ketuk ikon gembok / pengaturan situs di bilah alamat browser, aktifkan <b>Kamera</b>, lalu muat ulang halaman.</li>
         <li>Jika kamera masih bermasalah, ketik <b>ID Siswa</b> pada kolom manual di atas lalu tekan <b>Kirim</b>.</li>
       </ul>
     </div>
 
-    <div id="reader"></div>
+    <div class="cam-stage" id="camStage">
+      <video id="camVideo" autoplay playsinline muted></video>
+      <div id="qrMount"></div>
+    </div>
 
     <div class="result" id="result">
-      <div class="muted" id="state">MENUNGGU SCAN KAMERA</div>
-      <div class="student" id="student">Pilih Sakit / Izin lalu scan QR kartu siswa</div>
+      <div class="muted" id="state">SIAP MEMINDAI QR</div>
+      <div class="student" id="student">Pilih Sakit / Izin lalu buka kamera atau ketik ID siswa</div>
       <div class="muted" id="info">Status masuk sekolah tidak tersedia di halaman ini</div>
     </div>
   </section>
@@ -111,7 +124,8 @@ const MAX_FILE_BYTES = 4 * 1024 * 1024;
 let jenisDipilih = 'Sakit';
 let fileBase64 = '';
 let fileMime = '';
-let qrCam = null;
+let mediaStream = null;
+let scanTimer = null;
 let camAktif = false;
 let sedangKirim = false;
 let scanTerakhir = '';
@@ -172,15 +186,15 @@ function handleBuktiFile(e) {
   reader.readAsDataURL(file);
 }
 
-function setTombolKameraAktif(aktif) {
+function setTombolKamera(aktif) {
   camAktif = aktif;
-  $('reader').style.display = aktif ? 'block' : 'none';
+  $('camStage').style.display = aktif ? 'flex' : 'none';
   $('btnCam').textContent = aktif ? '❌ Tutup Kamera HP' : '📷 Buka Kamera HP untuk Scan QR';
   $('btnCam').classList.toggle('stop', aktif);
 }
 
-function onScanSukses(decodedText) {
-  const idBersih = String(decodedText || '').trim().toUpperCase();
+function handleDecodedQr(rawText) {
+  const idBersih = String(rawText || '').trim().toUpperCase();
   const sekarang = Date.now();
   if (!idBersih || sedangKirim) return;
   if (idBersih === scanTerakhir && sekarang - waktuScanTerakhir < 3000) return;
@@ -190,62 +204,123 @@ function onScanSukses(decodedText) {
   kirimLaporan(idBersih);
 }
 
-async function mulaiKameraDenganFallback() {
-  if (!window.Html5Qrcode) {
-    throw new Error('Pustaka pemindai QR belum termuat. Periksa koneksi internet.');
-  }
-  if (!qrCam) {
-    qrCam = new Html5Qrcode('reader');
-  }
+function startQrLoop() {
+  if (scanTimer) clearInterval(scanTimer);
 
-  const config = { fps: 10, qrbox: { width: 210, height: 210 } };
-
-  try {
-    await qrCam.start({ facingMode: 'environment' }, config, onScanSukses, () => {});
-    return;
-  } catch (errEnv) {
+  const hasBarcodeDetector = ('BarcodeDetector' in window);
+  let detector = null;
+  if (hasBarcodeDetector) {
     try {
-      await qrCam.start({ facingMode: 'user' }, config, onScanSukses, () => {});
-      return;
-    } catch (errUser) {
-      const devices = await Html5Qrcode.getCameras();
-      if (devices && devices.length > 0) {
-        await qrCam.start(devices[0].id, config, onScanSukses, () => {});
-        return;
-      }
-      throw errUser;
+      detector = new window.BarcodeDetector({ formats: ['qr_code'] });
+    } catch (e) {
+      detector = null;
     }
   }
-}
 
-async function toggleKamera() {
-  if (!camAktif) {
-    setTombolKameraAktif(true);
-    $('state').textContent = 'MEMBUKA KAMERA...';
-    $('info').textContent = 'Izinkan akses kamera pada popup browser jika muncul';
+  const canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+  scanTimer = setInterval(async () => {
+    if (!camAktif || sedangKirim) return;
+    const video = $('camVideo');
+    if (!video || video.readyState < 2 || !video.videoWidth || !video.videoHeight) return;
 
     try {
-      await mulaiKameraDenganFallback();
-      $('state').textContent = 'KAMERA AKTIF';
-      $('info').textContent = 'Arahkan kamera ke QR kartu siswa';
-    } catch (err) {
-      setTombolKameraAktif(false);
+      if (detector) {
+        const codes = await detector.detect(video);
+        if (codes && codes.length > 0 && codes[0].rawValue) {
+          handleDecodedQr(codes[0].rawValue);
+          return;
+        }
+      }
+
+      if (window.Html5Qrcode) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.8));
+        if (blob) {
+          const fileObj = new File([blob], 'frame.jpg', { type: 'image/jpeg' });
+          const helper = new Html5Qrcode('qrMount', { verbose: false });
+          const text = await helper.scanFile(fileObj, false);
+          if (text) handleDecodedQr(text);
+        }
+      }
+    } catch (e) {}
+  }, 450);
+}
+
+async function bukaKamera() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setTombolKamera(false);
+    $('helpBox').style.display = 'block';
+    $('result').className = 'result bad';
+    $('state').textContent = 'KAMERA TIDAK DIDUKUNG';
+    $('info').textContent = 'Gunakan browser Chrome dengan HTTPS atau ketik ID manual di atas';
+    return;
+  }
+
+  setTombolKamera(true);
+  $('result').className = 'result';
+  $('state').textContent = 'MEMBUKA KAMERA...';
+  $('student').textContent = 'Menunggu izin atau akses kamera HP';
+  $('info').textContent = 'Ketuk Izinkan jika muncul dialog izin kamera';
+
+  try {
+    mediaStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' } },
+      audio: false
+    });
+  } catch (errEnv) {
+    try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: false
+      });
+    } catch (errAny) {
+      setTombolKamera(false);
       $('helpBox').style.display = 'block';
       $('result').className = 'result bad';
       $('state').textContent = 'KAMERA GAGAL DIBUKA';
-      $('student').textContent = 'Periksa izin kamera browser HP';
-      $('info').textContent = (err && err.message) ? err.message : 'Pastikan izin kamera diaktifkan dan tidak dipakai aplikasi lain';
+      $('student').textContent = 'Izinkan kamera di browser atau ketik ID manual';
+      $('info').textContent = (errAny && errAny.message) ? errAny.message : 'Izin kamera ditolak atau kamera sedang dipakai aplikasi lain';
+      return;
     }
-  } else {
-    try {
-      if (qrCam && qrCam.isScanning) {
-        await qrCam.stop();
-      }
-    } catch (e) {}
-    setTombolKameraAktif(false);
-    $('state').textContent = 'KAMERA DITUTUP';
-    $('info').textContent = 'Tekan tombol hijau untuk membuka kamera kembali';
   }
+
+  const video = $('camVideo');
+  video.srcObject = mediaStream;
+  try {
+    await video.play();
+  } catch (e) {}
+
+  $('result').className = 'result';
+  $('state').textContent = 'KAMERA AKTIF';
+  $('student').textContent = 'Arahkan kamera ke QR kartu siswa';
+  $('info').textContent = 'Pastikan QR berada jelas di depan kamera';
+  startQrLoop();
+}
+
+function tutupKamera() {
+  if (scanTimer) {
+    clearInterval(scanTimer);
+    scanTimer = null;
+  }
+  if (mediaStream) {
+    mediaStream.getTracks().forEach(t => t.stop());
+    mediaStream = null;
+  }
+  const video = $('camVideo');
+  if (video) video.srcObject = null;
+  setTombolKamera(false);
+  $('state').textContent = 'KAMERA DITUTUP';
+  $('student').textContent = 'Pilih Sakit / Izin lalu buka kamera atau ketik ID siswa';
+  $('info').textContent = 'Tekan tombol hijau untuk membuka kamera kembali';
+}
+
+function toggleKamera() {
+  if (camAktif) tutupKamera();
+  else bukaKamera();
 }
 
 function kirimManual() {
@@ -312,6 +387,8 @@ function kirimLaporan(idSiswa) {
     $('info').textContent = 'Gagal mengirim data ke server Apps Script';
   });
 }
+
+window.addEventListener('pagehide', tutupKamera);
 </script>
 </body>
 </html>
