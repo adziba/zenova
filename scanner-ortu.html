@@ -59,9 +59,9 @@ body{margin:0;background:#070b19;color:#f8fafc;padding:16px;min-height:100vh;dis
     <input type="text" class="ket-input" id="ketInput" placeholder="Keterangan singkat (opsional, misal: demam / acara keluarga)">
 
     <div class="upload-box">
-      <label class="upload-label" for="buktiFile">📎 Bukti Foto atau PDF (Surat Dokter / Surat Izin)</label>
+      <label class="upload-label" for="buktiFile">📎 Bukti Foto atau PDF (Opsional - Surat Dokter / Surat Izin)</label>
       <input type="file" id="buktiFile" class="file-input" accept="image/*,application/pdf" onchange="handleBuktiFile(event)">
-      <div class="file-info" id="fileInfo">Belum ada lampiran dipilih</div>
+      <div class="file-info" id="fileInfo">Tidak ada lampiran (tetap bisa dikirim)</div>
       <img id="imgPreview" alt="Preview Bukti Foto">
     </div>
 
@@ -78,7 +78,7 @@ body{margin:0;background:#070b19;color:#f8fafc;padding:16px;min-height:100vh;dis
 
 <script>
 const DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyxJmG1G_j3Hc_TTVr1sGr3F7_BK2SDpeUxuI92kg2s5b9FyjMhFxNuakOzcVfPfDM6/exec';
-const MAX_FILE_BYTES = 4 * 1024 * 1024; // 4 MB
+const MAX_FILE_BYTES = 4 * 1024 * 1024;
 
 let jenisDipilih = 'Sakit';
 let fileBase64 = '';
@@ -105,12 +105,12 @@ function handleBuktiFile(e) {
   $('imgPreview').style.display = 'none';
 
   if (!file) {
-    $('fileInfo').textContent = 'Belum ada lampiran dipilih';
+    $('fileInfo').textContent = 'Tidak ada lampiran (tetap bisa dikirim)';
     return;
   }
 
   if (file.size > MAX_FILE_BYTES) {
-    alert('Ukuran file maksimal 4 MB. Silakan kompres foto atau perkecil PDF.');
+    alert('Ukuran file maksimal 4 MB.');
     e.target.value = '';
     $('fileInfo').textContent = 'File melebihi batas 4 MB';
     return;
@@ -193,7 +193,7 @@ function resetLampiran() {
   fileMime = '';
   $('buktiFile').value = '';
   $('imgPreview').style.display = 'none';
-  $('fileInfo').textContent = 'Belum ada lampiran dipilih';
+  $('fileInfo').textContent = 'Tidak ada lampiran (tetap bisa dikirim)';
   $('ketInput').value = '';
 }
 
@@ -202,7 +202,7 @@ function kirimLaporan(idSiswa) {
   $('result').className = 'result';
   $('state').textContent = 'MENGIRIM ' + jenisDipilih.toUpperCase() + '...';
   $('student').textContent = 'ID: ' + idSiswa;
-  $('info').textContent = 'Mengunggah bukti & menyimpan ke rekap...';
+  $('info').textContent = 'Menyimpan ke rekap harian...';
 
   const payload = {
     id: idSiswa,
