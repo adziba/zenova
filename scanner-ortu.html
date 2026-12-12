@@ -64,7 +64,7 @@ body{margin:0;background:#070b19;color:#f8fafc;padding:16px;min-height:100vh;dis
       <img class="logo-img" src="https://drive.google.com/thumbnail?id=1DCds-GNg3riK92o9l2JxYpMv7UOEqMZv&sz=w400" alt="Logo ZENOVA">
     </div>
     <div class="brand">ZENOVA · LAPOR ORANG TUA</div>
-    <div class="sub">KHUSUS SAKIT ATAU IZIN · WAJIB SCAN QR KAMERA</div>
+    <div class="sub">KHUSUS SAKIT ATAU IZIN · SCAN QR KAMERA</div>
 
     <div class="jenis-box">
       <button type="button" class="jenis-btn active-sakit" id="btnSakit" onclick="pilihJenis('Sakit')">🤒 SAKIT</button>
@@ -76,7 +76,7 @@ body{margin:0;background:#070b19;color:#f8fafc;padding:16px;min-height:100vh;dis
     <div class="upload-box">
       <label class="upload-label" for="buktiFile">📎 Bukti Foto atau PDF (Opsional - Surat Dokter / Surat Izin)</label>
       <input type="file" id="buktiFile" class="file-input" accept="image/*,application/pdf" onchange="handleBuktiFile(event)">
-      <div class="file-info" id="fileInfo">Tidak ada lampiran (tetap bisa dikirim)</div>
+      <div class="file-info" id="fileInfo"></div>
       <img id="imgPreview" alt="Preview Bukti Foto">
     </div>
 
@@ -88,7 +88,7 @@ body{margin:0;background:#070b19;color:#f8fafc;padding:16px;min-height:100vh;dis
     <div class="help-box" id="helpBox">
       <b>Bantuan Pemindaian QR Kamera HP:</b>
       <ul>
-        <li>Pelaporan hanya diterima melalui <b>scan QR kartu siswa</b> menggunakan kamera HP.</li>
+        <li>Pelaporan diproses melalui <b>scan QR kartu siswa</b> menggunakan kamera HP.</li>
         <li>Ketuk <b>Izinkan saat mengunjungi situs</b> saat browser meminta izin kamera.</li>
         <li>Jika kamera terblokir, buka pengaturan situs di bilah alamat browser, aktifkan <b>Kamera</b>, lalu muat ulang halaman.</li>
       </ul>
@@ -100,9 +100,9 @@ body{margin:0;background:#070b19;color:#f8fafc;padding:16px;min-height:100vh;dis
     </div>
 
     <div class="result" id="result">
-      <div class="muted" id="state">WAJIB SCAN QR KAMERA</div>
+      <div class="muted" id="state">SIAP SCAN QR KAMERA</div>
       <div class="student" id="student">Pilih Sakit / Izin lalu scan QR kartu siswa</div>
-      <div class="muted" id="info">Input ketik dinonaktifkan · Status masuk sekolah tidak tersedia di halaman ini</div>
+      <div class="muted" id="info">Hasil scan QR akan dikirim otomatis</div>
     </div>
   </section>
 </main>
@@ -142,7 +142,7 @@ function handleBuktiFile(e) {
   $('imgPreview').style.display = 'none';
 
   if (!file) {
-    $('fileInfo').textContent = 'Tidak ada lampiran (tetap bisa dikirim)';
+    $('fileInfo').textContent = '';
     return;
   }
 
@@ -287,7 +287,7 @@ async function bukaKamera() {
   $('result').className = 'result';
   $('state').textContent = 'KAMERA AKTIF';
   $('student').textContent = 'Arahkan kamera ke QR kartu siswa';
-  $('info').textContent = 'Input ketik dinonaktifkan · Hasil scan QR akan dikirim otomatis';
+  $('info').textContent = 'Hasil scan QR akan dikirim otomatis';
   startQrLoop();
 }
 
@@ -318,7 +318,7 @@ function resetLampiran() {
   fileMime = '';
   $('buktiFile').value = '';
   $('imgPreview').style.display = 'none';
-  $('fileInfo').textContent = 'Tidak ada lampiran (tetap bisa dikirim)';
+  $('fileInfo').textContent = '';
   $('ketInput').value = '';
 }
 
